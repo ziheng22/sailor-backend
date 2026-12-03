@@ -79,6 +79,7 @@ def run_migrations() -> None:
                         delta INTEGER NOT NULL,
                         balance_after INTEGER NOT NULL,
                         reason VARCHAR(256) DEFAULT '',
+                        category VARCHAR(32) DEFAULT '',
                         granted_by VARCHAR(64) NOT NULL,
                         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
                         FOREIGN KEY(member_id) REFERENCES members(id)
@@ -89,3 +90,5 @@ def run_migrations() -> None:
             conn.execute(
                 text("CREATE INDEX IF NOT EXISTS ix_point_transactions_member_id ON point_transactions (member_id)")
             )
+        else:
+            _add_column(conn, "point_transactions", "category", "category VARCHAR(32) DEFAULT ''")

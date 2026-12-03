@@ -8,10 +8,12 @@ from ..models.member import Member
 from ..models.point_transaction import PointTransaction
 from ..schemas.point import LeaderboardEntry, PointAwardRequest, PointTransactionOut
 from ..services.leaderboard import build_leaderboard
-from ..services.points import award_points
+from ..services.points import award_points, void_points
 
-router = APIRouter(prefix="/api/points", tags=["points"], dependencies=[Depends(require_member)])
+# 积分榜对访客公开（只读）；流水和记分明细需要登录
+router = APIRouter(prefix="/api/points", tags=["points"])
 admin = APIRouter(prefix="/api/admin/points", tags=["admin-points"], dependencies=[Depends(require_admin)])
+
 
 @router.get("/leaderboard", response_model=list[LeaderboardEntry], summary="积分榜排名")
 def leaderboard(
@@ -20,7 +22,13 @@ def leaderboard(
 ):
     return build_leaderboard(db, status_filter)
 
-@router.get("/history", response_model=list[PointTransactionOut], summary="积分流水")
+
+@router.get(
+    "/history",
+    response_model=list[PointTransactionOut],
+    summary="积分流水",
+    dependencies=[Depends(require_member)],
+)
 def point_history(
     member_id: int | None = Query(None, description="不传则返回工作室全员最近积分变动"),
     limit: int = Query(50, ge=1, le=200),
@@ -31,7 +39,13 @@ def point_history(
         q = q.filter(PointTransaction.member_id == member_id)
     return q.order_by(PointTransaction.created_at.desc(), PointTransaction.id.desc()).limit(limit).all()
 
-@router.get("/member/{member_id}", response_model=LeaderboardEntry, summary="某成员积分摘要")
+
+@router.get(
+    "/member/{member_id}",
+    response_model=LeaderboardEntry,
+    summary="某成员积分摘要",
+    dependencies=[Depends(require_member)],
+)
 def member_points_summary(member_id: int, db: Session = Depends(get_db)):
     member = db.get(Member, member_id)
     if not member:
@@ -50,6 +64,7 @@ def member_points_summary(member_id: int, db: Session = Depends(get_db)):
         points_total=int(member.points_total or 0),
     )
 
+
 @admin.post("/award", response_model=PointTransactionOut, status_code=201, summary="下发积分")
 def admin_award_points(
     data: PointAwardRequest,
@@ -57,9 +72,19 @@ def admin_award_points(
     db: Session = Depends(get_db),
 ):
     try:
-        tx = award_points(db, data.member_id, data.points, data.reason, user.display_name)
+        tx = award_points(db, data.member_id, data.points, data.reason, user.display_name, data.category)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     db.commit()
     db.refresh(tx)
     return tx
+
+
+@admin.delete("/{tx_id}", status_code=204, summary="撤销一条积分记录")
+def admin_void_points(tx_id: int, db: Session = Depends(get_db)):
+    try:
+        void_points(db, tx_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    db.commit()
+    return None

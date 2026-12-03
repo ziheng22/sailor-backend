@@ -11,5 +11,6 @@ class PointTransaction(Base):
     delta = Column(Integer, nullable=False)
     balance_after = Column(Integer, nullable=False)
     reason = Column(String(256), default="")
+    category = Column(String(32), default="")
     granted_by = Column(String(64), nullable=False)
     created_at = Column(DateTime, server_default=func.now())
