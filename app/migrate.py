@@ -48,6 +48,9 @@ def run_migrations() -> None:
             _add_column(conn, "users", "role", "role VARCHAR(16) NOT NULL DEFAULT 'member'")
             _add_column(conn, "users", "member_id", "member_id INTEGER")
             _add_column(conn, "users", "password_hash", "password_hash VARCHAR(128)")
+            _add_column(conn, "users", "theme", "theme VARCHAR(32) DEFAULT ''")
+            _add_column(conn, "users", "icon_set", "icon_set VARCHAR(32) DEFAULT ''")
+            _add_column(conn, "users", "cursor", "cursor VARCHAR(32) DEFAULT ''")
 
         if "members" in tables:
             _add_column(conn, "members", "slug", "slug VARCHAR(128)")

@@ -1,6 +1,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pathlib import Path
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..auth import AuthUser, require_admin, require_member
@@ -17,13 +18,24 @@ router = APIRouter(prefix="/api/members", tags=["members"])
 admin = APIRouter(prefix="/api/admin/members", tags=["admin-members"], dependencies=[Depends(require_admin)])
 member = APIRouter(prefix="/api/member", tags=["member-profile"], dependencies=[Depends(require_member)])
 
+
+class PreferencesPayload(BaseModel):
+    theme: str = Field("", max_length=32)
+    icon_set: str = Field("", max_length=32)
+    cursor: str = Field("", max_length=32)
+
+
+class PreferencesOut(BaseModel):
+    theme: str = ""
+    icon_set: str = ""
+    cursor: str = ""
+
 import os
 
 CONTENT_DIR = Path(os.environ.get("CONTENT_DIR", str(Path(__file__).resolve().parent.parent.parent / "contents" / "studio")))
 
 _STATUS_SUBDIR = {
-    "current": "current-members",
-    "alumni": "alumni",
+    "current": "current-members",    "alumni": "alumni",
     "teacher": "teachers",
 }
 
@@ -105,6 +117,34 @@ def _member_for_user(db: Session, auth_user: AuthUser) -> Member:
     if not m:
         raise HTTPException(status_code=404, detail="成员档案不存在")
     return m
+
+@member.get("/preferences", response_model=PreferencesOut, summary="我的界面偏好")
+def get_preferences(user: AuthUser = Depends(require_member), db: Session = Depends(get_db)):
+    db_user = db.get(User, user.user_id)
+    if not db_user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    return PreferencesOut(
+        theme=db_user.theme or "",
+        icon_set=db_user.icon_set or "",
+        cursor=db_user.cursor or "",
+    )
+
+
+@member.put("/preferences", response_model=PreferencesOut, summary="更新界面偏好")
+def update_preferences(
+    payload: PreferencesPayload,
+    user: AuthUser = Depends(require_member),
+    db: Session = Depends(get_db),
+):
+    db_user = db.get(User, user.user_id)
+    if not db_user:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    db_user.theme = (payload.theme or "").strip()[:32]
+    db_user.icon_set = (payload.icon_set or "").strip()[:32]
+    db_user.cursor = (payload.cursor or "").strip()[:32]
+    db.commit()
+    return PreferencesOut(theme=db_user.theme, icon_set=db_user.icon_set, cursor=db_user.cursor)
+
 
 @member.get("/profile", response_model=MemberOut, summary="我的成员档案")
 def get_my_profile(user: AuthUser = Depends(require_member), db: Session = Depends(get_db)):

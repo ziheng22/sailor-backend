@@ -12,4 +12,7 @@ class User(Base):
     role = Column(String(16), nullable=False, default="member")  # member | admin
     member_id = Column(Integer, ForeignKey("members.id"), nullable=True)
     password_hash = Column(String(128), nullable=True)
+    theme = Column(String(32), default="")
+    icon_set = Column(String(32), default="")
+    cursor = Column(String(32), default="")
     created_at = Column(DateTime, server_default=func.now())
