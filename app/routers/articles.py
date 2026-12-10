@@ -1,4 +1,6 @@
 
+import json
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -113,6 +115,20 @@ def list_article_revisions(
     _get_by_id(db, article_id)
     return serialize_revisions(_list_revisions(db, article_id), user)
 
+def _ensure_article_owner(article: Article, user: AuthUser) -> None:
+    """普通成员只能改自己参与的日志；管理员不受限。"""
+    if user.is_admin:
+        return
+    try:
+        names = json.loads(article.member_names or "[]")
+    except (TypeError, ValueError):
+        names = []
+    if user.name and isinstance(names, list) and user.name in names:
+        return
+    if article.updated_by and article.updated_by == user.display_name:
+        return
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="只能修改自己参与的日志")
+
 @member.post("", response_model=ArticleOut, status_code=201, summary="创建日志")
 def member_create_article(
     data: ArticleCreate,
@@ -128,7 +144,9 @@ def member_update_article(
     user: AuthUser = Depends(require_member),
     db: Session = Depends(get_db),
 ):
-    return _update_article(db, _get_by_id(db, article_id), data, user)
+    article = _get_by_id(db, article_id)
+    _ensure_article_owner(article, user)
+    return _update_article(db, article, data, user)
 
 @member.put("/by-slug/{slug}", response_model=ArticleOut, summary="按 slug 更新日志")
 def member_update_article_by_slug(
@@ -137,7 +155,9 @@ def member_update_article_by_slug(
     user: AuthUser = Depends(require_member),
     db: Session = Depends(get_db),
 ):
-    return _update_article(db, _get_by_slug(db, slug), data, user)
+    article = _get_by_slug(db, slug)
+    _ensure_article_owner(article, user)
+    return _update_article(db, article, data, user)
 
 @member.get("/{article_id}/revisions", response_model=list[ArticleRevisionOut], summary="修订历史（成员）")
 def member_list_revisions(article_id: int, db: Session = Depends(get_db)):

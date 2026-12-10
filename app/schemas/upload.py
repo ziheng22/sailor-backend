@@ -11,6 +11,8 @@ class UploadOut(BaseModel):
     size: int
     url: str
     public_url: str = ""
+    uploaded_by: str = ""
+    can_delete: bool = False
     created_at: Optional[datetime] = None
 
     class Config:

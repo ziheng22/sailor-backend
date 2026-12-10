@@ -69,6 +69,10 @@ def run_migrations() -> None:
             _add_column(conn, "article_revisions", "member_names", "member_names TEXT DEFAULT '[]'")
             _add_column(conn, "article_revisions", "completed_at", "completed_at DATETIME")
 
+        if "uploads" in tables:
+            _add_column(conn, "uploads", "owner_user_id", "owner_user_id INTEGER")
+            _add_column(conn, "uploads", "uploaded_by", "uploaded_by VARCHAR(64) DEFAULT ''")
+
         if "point_transactions" not in tables:
             conn.execute(
                 text(

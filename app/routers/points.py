@@ -10,8 +10,8 @@ from ..schemas.point import LeaderboardEntry, PointAwardRequest, PointTransactio
 from ..services.leaderboard import build_leaderboard
 from ..services.points import award_points, void_points
 
-# 积分榜对访客公开（只读）；流水和记分明细需要登录
-router = APIRouter(prefix="/api/points", tags=["points"])
+# 内网登录后才可见；流水和记分明细同权限
+router = APIRouter(prefix="/api/points", tags=["points"], dependencies=[Depends(require_member)])
 admin = APIRouter(prefix="/api/admin/points", tags=["admin-points"], dependencies=[Depends(require_admin)])
 
 
@@ -27,7 +27,6 @@ def leaderboard(
     "/history",
     response_model=list[PointTransactionOut],
     summary="积分流水",
-    dependencies=[Depends(require_member)],
 )
 def point_history(
     member_id: int | None = Query(None, description="不传则返回工作室全员最近积分变动"),
@@ -44,7 +43,6 @@ def point_history(
     "/member/{member_id}",
     response_model=LeaderboardEntry,
     summary="某成员积分摘要",
-    dependencies=[Depends(require_member)],
 )
 def member_points_summary(member_id: int, db: Session = Depends(get_db)):
     member = db.get(Member, member_id)
