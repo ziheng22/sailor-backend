@@ -88,9 +88,20 @@ def require_admin(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="需要管理员权限")
     return user
 
-def require_member(user: AuthUser = Depends(get_current_user)) -> AuthUser:
-    if user.is_admin:
-        return user
-    if user.role != "member":
+def require_member(
+    user: AuthUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AuthUser:
+    # 每次请求回库校验，删号/改角色立即生效，长有效期 token 也不会留后门
+    db_user = db.get(User, user.user_id)
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="账号不存在")
+    if db_user.role not in ("member", "admin"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="权限不足")
-    return user
+    return AuthUser(
+        user_id=db_user.id,
+        name=db_user.name,
+        grade=db_user.grade,
+        role=db_user.role,
+        member_id=db_user.member_id,
+    )

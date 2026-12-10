@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///../data/sailor.db"
     jwt_secret: str = "dev-secret"
     jwt_algorithm: str = "HS256"
-    jwt_expire_minutes: int = 480
+    jwt_expire_minutes: int = 43200
     upload_dir: str = "./uploads"
     upload_max_bytes: int = 15 * 1024 * 1024
     upload_allowed_extensions: str = ""

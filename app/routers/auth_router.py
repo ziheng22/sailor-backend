@@ -93,6 +93,14 @@ def me(user: AuthUser = Depends(get_current_user), db: Session = Depends(get_db)
         member_id=db_user.member_id,
     )
 
+@router.post("/refresh", response_model=AuthResponse, summary="续期登录", description="用当前 token 换一张新 token，进站时自动调用。")
+def refresh(user: AuthUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    db_user = db.get(User, user.user_id)
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
+    ensure_user_member_link(db, db_user)
+    return _user_response(db_user, _issue_token(db_user))
+
 @router.post("/login", response_model=AuthResponse, summary="登录", description="姓名 + 密码登录；无需邀请码。")
 def login(data: LoginRequest, db: Session = Depends(get_db)):
     name = data.name.strip()
